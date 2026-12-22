@@ -1,0 +1,50 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowRight, CheckCircle2, FileUp, Minus, Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { useQuoteBasket } from "@/lib/quote-basket";
+import { submitQuote } from "@/lib/submissions.functions";
+import { provinces } from "@/lib/types";
+import { PageHero } from "@/components/site/page-hero";
+import { pageHead } from "@/lib/site";
+
+export const Route = createFileRoute("/quote")({
+  staticData: { sitemap: false },
+  head: ({ matches }) => pageHead({ title: "Request a Quotation | Bentrac Trading Enterprise", description: "Build and submit a personalised supply quotation request for your school, business or organisation.", path: "/quote", noindex: true, matches }),
+  component: QuotePage,
+});
+
+function QuotePage() {
+  const { items, update, remove, clear, hydrated } = useQuoteBasket();
+  const [consent, setConsent] = useState(false);
+  const [reference, setReference] = useState("");
+  const startedAt = useRef(Date.now());
+  const send = useServerFn(submitQuote);
+  const mutation = useMutation({
+    mutationFn: (data: FormData) => send({ data }),
+    onSuccess: (result) => { setReference(result.reference); clear(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+  });
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    form.set("consent", String(consent));
+    form.set("startedAt", String(startedAt.current));
+    form.set("items", JSON.stringify(items.map((item) => ({ productId: item.productId, name: item.name, code: null, quantity: item.quantity }))));
+    mutation.mutate(form);
+  }
+
+  if (reference) return <section className="bg-hero py-20 sm:py-28"><div className="site-container"><div className="mx-auto max-w-2xl border border-border bg-background p-8 text-center shadow-editorial sm:p-12"><CheckCircle2 className="mx-auto h-14 w-14 text-success"/><p className="eyebrow mt-7">Quotation request received</p><h1 className="mt-4 font-display text-3xl font-semibold tracking-[-0.04em] text-primary sm:text-4xl">Thank you. Your requirement list is with Bentrac.</h1><p className="mt-5 text-sm leading-7 text-muted-foreground">Keep this unique enquiry reference for your records. Your request has been securely saved for review.</p><div className="mx-auto mt-7 max-w-md border-y border-border py-5 font-display text-xl font-semibold tracking-[0.05em] text-destructive">{reference}</div><p className="mt-5 text-xs leading-5 text-muted-foreground">A quotation is prepared after review. This submission is not an order or a payment.</p><div className="mt-8 flex flex-wrap justify-center gap-3"><Link to="/products" search={{q:"",category:"",brand:"",sort:"featured",page:1}} className="btn-outline">Continue browsing</Link><a href={`https://wa.me/27645176948?text=${encodeURIComponent(`Hello Bentrac, I have submitted quotation request ${reference}.`)}`} target="_blank" rel="noreferrer" className="btn-cta">Share reference on WhatsApp</a></div></div></div></section>;
+
+  return <><PageHero eyebrow="Request a quote" title="Your requirements. One personalised quotation." body="Review your selected items, adjust quantities and tell us where the supplies are needed. No payment is taken on this website." />
+    <section className="py-12 sm:py-16"><div className="site-container grid items-start gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12"><div className="border border-border bg-mist p-5 sm:p-7"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold text-primary">Your quotation list</h2><span className="text-xs text-muted-foreground">{hydrated?items.length:0} items</span></div>
+      {!hydrated?<p className="mt-6 text-sm text-muted-foreground">Loading your saved list…</p>:items.length===0?<div className="mt-6 border border-dashed border-input bg-background p-6 text-center"><p className="text-sm leading-6 text-muted-foreground">Your list is empty. You can still submit a general supply enquiry, or browse the catalogue to add items.</p><Link to="/products" search={{q:"",category:"",brand:"",sort:"featured",page:1}} className="btn-outline mt-5">Explore products</Link></div>:<div className="mt-5 divide-y divide-border">{items.map(item=><div key={item.productId} className="grid grid-cols-[64px_minmax(0,1fr)] gap-4 py-5"><div className="h-16 w-16 bg-background">{item.image&&<img src={item.image} alt="" className="h-full w-full object-cover"/>}</div><div className="min-w-0"><div className="flex items-start justify-between gap-3"><div><p className="text-[0.62rem] uppercase tracking-[0.12em] text-primary">{item.category}</p><Link to="/products/$slug" params={{slug:item.slug}} className="mt-1 block text-sm font-semibold leading-5 hover:text-primary">{item.name}</Link></div><button onClick={()=>remove(item.productId)} className="grid h-11 w-11 shrink-0 place-items-center text-muted-foreground hover:text-destructive" aria-label={`Remove ${item.name}`}><Trash2 className="h-4 w-4"/></button></div><div className="mt-3 flex w-44 items-center border border-input bg-background"><button type="button" onClick={()=>update(item.productId,item.quantity-1)} className="grid h-11 w-11 shrink-0 place-items-center" aria-label="Decrease quantity"><Minus className="h-3 w-3"/></button><input aria-label={`Quantity for ${item.name}`} type="number" min={1} max={10000} value={item.quantity} onChange={e=>update(item.productId,Number(e.target.value))} className="h-11 min-w-0 w-full border-x border-input bg-transparent text-center text-xs outline-hidden"/><button type="button" onClick={()=>update(item.productId,item.quantity+1)} className="grid h-11 w-11 shrink-0 place-items-center" aria-label="Increase quantity"><Plus className="h-3 w-3"/></button></div></div></div>)}</div>}
+      <p className="mt-5 text-xs leading-5 text-muted-foreground">Your list is saved on this device until you submit or remove items. Prices and availability are confirmed in the personalised quotation.</p></div>
+      <form onSubmit={handleSubmit} encType="multipart/form-data" className="border border-border bg-background p-5 shadow-editorial sm:p-7"><h2 className="font-display text-xl font-semibold text-primary">Contact & delivery details</h2><div className="mt-6 grid gap-5 sm:grid-cols-2"><div><label className="field-label" htmlFor="quote-name">Full name *</label><input id="quote-name" name="fullName" className="field" required maxLength={100} autoComplete="name"/></div><div><label className="field-label" htmlFor="quote-organisation">Company / school *</label><input id="quote-organisation" name="organisation" className="field" required maxLength={160} autoComplete="organization"/></div><div><label className="field-label" htmlFor="quote-email">Email address *</label><input id="quote-email" name="email" type="email" className="field" required maxLength={255} autoComplete="email"/></div><div><label className="field-label" htmlFor="quote-phone">Contact phone *</label><input id="quote-phone" name="phone" type="tel" className="field" required maxLength={30} autoComplete="tel"/></div><div className="sm:col-span-2"><label className="field-label" htmlFor="quote-address">Delivery address *</label><textarea id="quote-address" name="deliveryAddress" className="field min-h-24 py-3" required maxLength={500} autoComplete="street-address"/></div><div className="sm:col-span-2"><label className="field-label" htmlFor="quote-province">South African province *</label><select id="quote-province" name="province" className="field" required defaultValue=""><option value="" disabled>Select a province</option>{provinces.map(province=><option key={province}>{province}</option>)}</select></div><div className="sm:col-span-2"><label className="field-label" htmlFor="quote-requirements">Additional requirements</label><textarea id="quote-requirements" name="requirements" className="field min-h-32 py-3" maxLength={3000} placeholder="Preferred brands, printer models, pack sizes, delivery timing or other details."/></div><div className="sm:col-span-2"><label className="field-label" htmlFor="quote-attachment">Requirement document (optional)</label><label htmlFor="quote-attachment" className="flex cursor-pointer items-center gap-3 border border-dashed border-input p-4 text-sm text-muted-foreground hover:border-primary"><FileUp className="h-5 w-5 text-primary"/>PDF, JPG, PNG or Excel · up to 10 MB</label><input id="quote-attachment" name="attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.xls,.xlsx" className="mt-2 w-full text-xs"/></div></div>
+      <div className="absolute -left-[10000px]" aria-hidden="true"><label htmlFor="quote-trap">Leave this field empty</label><input id="quote-trap" name="trap" tabIndex={-1} autoComplete="off"/></div>
+      <label className="mt-5 flex cursor-pointer items-start gap-3 text-xs leading-5 text-muted-foreground"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-primary"/><span>I consent to Bentrac processing these details and any attached requirements to respond to my enquiry and prepare a quotation, in line with the <Link to="/legal/privacy" className="font-semibold text-primary underline">Privacy Notice</Link>. *</span></label>
+      {mutation.error&&<p role="alert" className="mt-4 border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm text-destructive">{mutation.error.message}</p>}
+      <button type="submit" disabled={mutation.isPending||!hydrated} className="btn-cta mt-6 w-full disabled:opacity-60">{mutation.isPending?"Submitting securely…":"Submit quotation request"}<ArrowRight className="h-4 w-4"/></button><p className="mt-3 text-center text-[0.68rem] leading-5 text-muted-foreground">Submitting this form does not create an order or payment obligation.</p></form>
+    </div></section></>;
+}
